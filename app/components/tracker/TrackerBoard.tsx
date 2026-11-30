@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { AlarmClock, ClipboardList, Loader2, Plus } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { AlarmClock, CalendarRange, ClipboardList, Columns3, Loader2, Plus } from 'lucide-react';
+import ApplicationPlan from './ApplicationPlan';
 import { buttonClass, TONES, useIsClient } from '@/components/common/detailUi';
 import TrackerCard from './TrackerCard';
 import AddApplicationModal, { AvailableFavorite } from './AddApplicationModal';
@@ -35,6 +37,11 @@ export default function TrackerBoard() {
     const isClient = useIsClient();
     const { t } = useI18n();
     const m = t.tracker;
+    // Board or plan; ?view=plan opens the plan directly (links from emails, the dashboard).
+    const searchParams = useSearchParams();
+    const router = useRouter();
+    const view: 'board' | 'plan' = searchParams.get('view') === 'plan' ? 'plan' : 'board';
+    const changeView = (next: 'board' | 'plan') => router.replace(next === 'plan' ? '/tracker?view=plan' : '/tracker', { scroll: false });
 
     const loadApplications = useCallback(async () => {
         const res = await fetch('/api/tracker').catch(() => null);
@@ -282,11 +289,28 @@ export default function TrackerBoard() {
                         {applications.length === 0 ? m.leadEmpty : dueSoon.length > 0 ? m.leadDue(dueSoon.length) : m.leadClear}
                     </p>
                 </div>
-                {/* Phones use the floating button instead */}
-                <div className="hidden md:block">
-                    <button type="button" onClick={handleOpenModal} className={buttonClass.primary}>
-                        <Plus aria-hidden="true" className="h-4 w-4" /> {m.addApplication}
-                    </button>
+                <div className="flex items-center gap-2">
+                    {applications.length > 0 && (
+                        <div role="group" aria-label={t.plan.viewLabel} className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+                            {([['board', Columns3, t.plan.viewBoard], ['plan', CalendarRange, t.plan.viewPlan]] as const).map(([id, Icon, label]) => (
+                                <button
+                                    key={id}
+                                    type="button"
+                                    aria-pressed={view === id}
+                                    onClick={() => changeView(id)}
+                                    className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-colors ${view === id ? 'bg-brand text-white' : 'text-slate-600 hover:bg-slate-50'}`}
+                                >
+                                    <Icon aria-hidden="true" className="h-4 w-4" /> {label}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                    {/* Phones use the floating button instead */}
+                    <div className="hidden md:block">
+                        <button type="button" onClick={handleOpenModal} className={buttonClass.primary}>
+                            <Plus aria-hidden="true" className="h-4 w-4" /> {m.addApplication}
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -299,6 +323,8 @@ export default function TrackerBoard() {
                         <Plus aria-hidden="true" className="h-4 w-4" /> {m.addFirst}
                     </button>
                 </div>
+            ) : view === 'plan' ? (
+                <ApplicationPlan applications={applications} onOpen={setEditing} />
             ) : (
                 <>
                     {/* Summary — static on desktop, status tabs on phones */}
