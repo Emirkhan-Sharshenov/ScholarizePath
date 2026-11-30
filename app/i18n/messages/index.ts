@@ -10,6 +10,7 @@ import favourites from './favourites';
 import feedback from './feedback';
 import home from './home';
 import nav from './nav';
+import plan from './plan';
 import profile from './profile';
 import scholarships from './scholarships';
 import seo from './seo';
@@ -34,6 +35,7 @@ const namespaces = {
     feedback,
     home,
     nav,
+    plan,
     profile,
     scholarships,
     seo,
