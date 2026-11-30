@@ -9,6 +9,7 @@ import dashboard from './dashboard';
 import favourites from './favourites';
 import feedback from './feedback';
 import home from './home';
+import match from './match';
 import nav from './nav';
 import profile from './profile';
 import scholarships from './scholarships';
@@ -33,6 +34,7 @@ const namespaces = {
     favourites,
     feedback,
     home,
+    match,
     nav,
     profile,
     scholarships,

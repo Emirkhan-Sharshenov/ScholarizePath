@@ -20,6 +20,7 @@ import {
     monogram, NoData, StatusPill, TONES, useStudentProfile, VerifiedPill, type CheckStatus, type StudentProfile,
 } from "@/components/common/detailUi";
 import { AIEligibilityExplanation } from "./AIEligibilityExplanation";
+import { checkScholarship, languageText, type Check as EligibilityCheck, type ScholarshipCriterion } from "@/lib/eligibility";
 import { useI18n } from "@/i18n/I18nProvider";
 import { localizeCountry } from "@/i18n/countries";
 import { formatNumber, intlLocale } from "@/i18n/format";
@@ -60,20 +61,27 @@ interface Criterion {
     statusLabel: string;
 }
 
-/** "Master's", "Masters", "Postgraduate (Master)" → "Master" so levels can be compared with the profile. */
-function normalizeLevel(level: string): string | null {
-    if (/post-?doc/i.test(level)) return "Postdoc";
-    if (/ph\.?d|doctor/i.test(level)) return "PhD";
-    if (/master|msc|mba/i.test(level)) return "Master";
-    if (/bachelor|undergrad/i.test(level)) return "Bachelor";
-    return null;
-}
-
 function buildCriteria(s: ScholarshipDoc, profile: StudentProfile | null, d: D, levelLabel: (l: string) => string): Criterion[] {
     const req = s.requirements ?? {};
-    const signedIn = profile !== null;
     const rows: Criterion[] = [];
     const notStated = <NoData>{d.noRequirement}</NoData>;
+    // Statuses come from the shared check (the list cards use it too); this only words them.
+    const checks = checkScholarship(s, profile);
+    const said = (check: EligibilityCheck): string => {
+        switch (check.reason) {
+            case "none": return "";
+            case "meets": return d.youMeet;
+            case "notForLevel": return d.notFor(levelLabel(profile?.programLevel ?? ""));
+            case "belowGpa": return d.yourGpa(num(profile?.gpa) ?? 0);
+            case "belowTest": return d.yourTest(profile?.englishTest?.type ?? "", num(profile?.englishTest?.score) ?? 0);
+            case "addToProfile": case "matchesLevel": case "openAllFields": case "matchesField": case "checkFields":
+            case "openToAll": case "checkCountries": case "checkManually": case "overAge": case "differentScale":
+                return d[check.reason];
+            default: return d.checkManually;
+        }
+    };
+    const row = (key: ScholarshipCriterion, icon: LucideIcon, label: string, requirement: React.ReactNode): Criterion =>
+        ({ key, icon, label, requirement, status: checks[key].status, statusLabel: said(checks[key]) });
 
     rows.push({
         key: "education", icon: GraduationCap, label: d.education,
@@ -81,84 +89,22 @@ function buildCriteria(s: ScholarshipDoc, profile: StudentProfile | null, d: D, 
         status: "none", statusLabel: "",
     });
 
-    // Study level vs the level the student is applying for.
     const levels = (Array.isArray(s.studyLevel) ? s.studyLevel : s.studyLevel ? [s.studyLevel] : []).filter(Boolean);
-    let level: [CheckStatus, string] = ["none", ""];
-    if (levels.length && signedIn) {
-        if (!profile?.programLevel) level = ["unknown", d.addToProfile];
-        else if (levels.some((l) => normalizeLevel(l) === profile.programLevel)) level = ["met", d.matchesLevel];
-        else level = ["below", d.notFor(levelLabel(profile.programLevel))];
-    }
-    rows.push({ key: "level", icon: BookOpen, label: d.studyLevel, requirement: levels.length ? levels.map(levelLabel).join(", ") : notStated, status: level[0], statusLabel: level[1] });
+    rows.push(row("level", BookOpen, d.studyLevel, levels.length ? levels.map(levelLabel).join(", ") : notStated));
+    rows.push(row("field", ClipboardList, d.fieldOfStudy, s.fieldOfStudy?.trim() || notStated));
+    rows.push(row("nationality", Globe2, d.nationality, req.nationality?.eligibleCountries?.trim() || notStated));
 
-    // Field of study — free text, so only an explicit match or "all fields" counts.
-    const field = s.fieldOfStudy?.trim();
-    let fieldStatus: [CheckStatus, string] = ["none", ""];
-    if (field && signedIn) {
-        if (/\b(all|any)\b.*\b(fields?|disciplines?|subjects?)\b/i.test(field)) fieldStatus = ["met", d.openAllFields];
-        else if (!profile?.preferredField) fieldStatus = ["unknown", d.addToProfile];
-        else if (field.toLowerCase().includes(profile.preferredField.toLowerCase())) fieldStatus = ["met", d.matchesField];
-        else fieldStatus = ["check", d.checkFields];
-    }
-    rows.push({ key: "field", icon: ClipboardList, label: d.fieldOfStudy, requirement: field || notStated, status: fieldStatus[0], statusLabel: fieldStatus[1] });
-
-    // Nationality lists are free text ("Citizens of 183 eligible countries") — can't be checked automatically.
-    const nationality = req.nationality?.eligibleCountries?.trim();
-    let nat: [CheckStatus, string] = ["none", ""];
-    if (nationality && signedIn) {
-        nat = /open to all|all (countries|nationalities)|any nationality/i.test(nationality) ? ["met", d.openToAll] : ["check", d.checkCountries];
-    }
-    rows.push({ key: "nationality", icon: Globe2, label: d.nationality, requirement: nationality || notStated, status: nat[0], statusLabel: nat[1] });
-
-    // Age
     const maxAge = num(req.age?.max);
-    const ageText = req.age?.description || (maxAge !== null ? d.upToAge(maxAge) : null);
-    let age: [CheckStatus, string] = ["none", ""];
-    if (ageText && signedIn) {
-        const userAge = num(profile?.age);
-        if (maxAge === null) age = ["check", d.checkManually];
-        else if (userAge === null) age = ["unknown", d.addToProfile];
-        else {
-            const strict = /under|younger|below|less than/i.test(req.age?.description ?? "");
-            age = (strict ? userAge < maxAge : userAge <= maxAge) ? ["met", d.youMeet] : ["below", d.overAge];
-        }
-    }
-    rows.push({ key: "age", icon: User, label: d.ageLimit, requirement: ageText || notStated, status: age[0], statusLabel: age[1] });
+    rows.push(row("age", User, d.ageLimit, req.age?.description || (maxAge !== null ? d.upToAge(maxAge) : null) || notStated));
 
-    // GPA — the profile is on a 4.0 scale; percentages aren't converted (the mapping varies by country).
     const minGpa = num(req.gpa?.minimum);
-    const gpaText = req.gpa?.description || (minGpa !== null ? d.minGpa(`${minGpa}${minGpa <= 4 ? " / 4.0" : "%"}`) : null);
-    let gpa: [CheckStatus, string] = ["none", ""];
-    if (gpaText && signedIn) {
-        const userGpa = num(profile?.gpa);
-        if (minGpa === null) gpa = ["check", d.checkManually];
-        else if (minGpa > 4) gpa = ["check", d.differentScale];
-        else if (userGpa === null) gpa = ["unknown", d.addToProfile];
-        else gpa = userGpa >= minGpa ? ["met", d.youMeet] : ["below", d.yourGpa(userGpa)];
-    }
-    rows.push({ key: "gpa", icon: FileCheck2, label: d.gpa, requirement: gpaText || notStated, status: gpa[0], statusLabel: gpa[1] });
+    rows.push(row("gpa", FileCheck2, d.gpa, req.gpa?.description || (minGpa !== null ? d.minGpa(`${minGpa}${minGpa <= 4 ? " / 4.0" : "%"}`) : null) || notStated));
 
-    // Language
-    const test = req.language?.test?.trim();
-    const minScore = req.language?.minimumScore ? parseFloat(String(req.language.minimumScore)) : NaN;
-    const langText = [test, req.language?.minimumScore && d.minimumScore(String(req.language.minimumScore))].filter(Boolean).join(", ") || req.language?.description;
-    let lang: [CheckStatus, string] = ["none", ""];
-    if (langText && signedIn && !/none required|not required/i.test(langText)) {
-        const userTest = profile?.englishTest?.type;
-        const userScore = num(profile?.englishTest?.score);
-        const sameTest = userTest && test && new RegExp(userTest, "i").test(test);
-        if (!Number.isNaN(minScore) && sameTest && userScore !== null) lang = userScore >= minScore ? ["met", d.youMeet] : ["below", d.yourTest(userTest, userScore)];
-        else lang = ["check", d.checkManually];
-    }
-    rows.push({ key: "language", icon: Info, label: d.language, requirement: langText || notStated, status: lang[0], statusLabel: lang[1] });
+    rows.push(row("language", Info, d.language, languageText(s, d.minimumScore) || notStated));
 
     const exp = req.experience;
     if (exp?.required) {
-        rows.push({
-            key: "experience", icon: Briefcase, label: d.workExperience,
-            requirement: exp.description || (num(exp.years) !== null ? d.atLeastYears(exp.years!) : d.required),
-            status: signedIn ? "check" : "none", statusLabel: d.checkManually,
-        });
+        rows.push(row("experience", Briefcase, d.workExperience, exp.description || (num(exp.years) !== null ? d.atLeastYears(exp.years!) : d.required)));
     }
     return rows;
 }

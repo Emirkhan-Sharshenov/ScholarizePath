@@ -137,6 +137,13 @@ export async function GET(request: Request) {
                 country: 1,
                 studyLevel: 1,
                 provider: 1,
+                // For the "fits you" line on each card (see lib/eligibility).
+                fieldOfStudy: 1,
+                "requirements.age": 1,
+                "requirements.gpa": 1,
+                "requirements.language": 1,
+                "requirements.nationality": 1,
+                "requirements.experience": 1,
             },
         });
 

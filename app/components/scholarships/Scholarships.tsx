@@ -11,6 +11,8 @@ import {
     CardSkeleton,
     EmptyState,
     FavoriteButton,
+    ForMeButton,
+    MatchBadge,
     Pagination,
     SelectField,
     useFavoriteIds,
@@ -18,6 +20,7 @@ import {
 } from '../common/listUi';
 import { flagFor } from '../profile/countryList';
 import { formatAmount } from '@/lib/scholarshipDisplay';
+import { checkScholarship, STUDY_LEVEL_FILTER, summarize, type EligibilityProfile, type ScholarshipRequirementsDoc } from '@/lib/eligibility';
 import { useI18n } from '@/i18n/I18nProvider';
 import { localizeCountry } from '@/i18n/countries';
 import { formatDate, formatNumber, intlLocale } from '@/i18n/format';
@@ -41,6 +44,8 @@ interface ScholarshipRow {
     };
     amount?: string;
     deadlines?: Array<{ name?: string; date?: unknown }>;
+    fieldOfStudy?: string;
+    requirements?: ScholarshipRequirementsDoc['requirements'];
 }
 
 const SORT_OPTIONS = ['Deadline (Earliest)', 'Deadline (Latest)', 'Amount (Highest)', 'Amount (Lowest)'] as const;
@@ -56,24 +61,27 @@ function amountText(s: ScholarshipRow, loc: string): string | null {
     return s.award?.amount || s.amount || null;
 }
 
-function ScholarshipCard({ s, favorite, onToggleFavorite, favoritesReady }: {
+function ScholarshipCard({ s, favorite, onToggleFavorite, favoritesReady, profile }: {
     s: ScholarshipRow;
     favorite: boolean;
     onToggleFavorite: () => void;
     favoritesReady: boolean;
+    profile: EligibilityProfile | null;
 }) {
     const { t, locale } = useI18n();
     const m = t.scholarships;
     const amount = amountText(s, intlLocale(locale));
     const levels = (Array.isArray(s.studyLevel) ? s.studyLevel : s.studyLevel ? [s.studyLevel] : []).slice(0, 4);
     const provider = s.provider?.name;
+    const match = profile ? summarize(checkScholarship(s, profile)) : null;
 
     return (
         <article className="group relative rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_4px_12px_rgba(10,26,63,0.04)] transition-all hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-[0_10px_24px_rgba(10,26,63,0.08)] sm:p-6">
             <div className="flex items-start justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                     <FundingPill type={s.award?.type} />
                     <DeadlinePill deadlines={s.deadlines} />
+                    <MatchBadge summary={match} />
                 </div>
                 <div className="relative z-10">
                     <FavoriteButton active={favorite} onClick={onToggleFavorite} disabled={!favoritesReady} />
@@ -189,6 +197,9 @@ export default function ScholarshipsListUI({ filters, setFilters }: Scholarships
     }, [fetchScholarships]);
 
     const update = (patch: Partial<FilterState>) => setFilters((prev) => ({ ...prev, ...patch }));
+    // "For my level": a one-tap study-level filter taken from the profile.
+    const myLevel = favorites.profile?.programLevel ? STUDY_LEVEL_FILTER[favorites.profile.programLevel] : undefined;
+    const forMeOn = Boolean(myLevel) && filters.studyLevel === myLevel;
 
     const active: ActiveFilter[] = [];
     if (filters.country !== initialFilters.country) active.push({ key: 'country', label: `${flagFor(filters.country)} ${localizeCountry(filters.country, locale)}`, onRemove: () => update({ country: initialFilters.country }) });
@@ -231,7 +242,14 @@ export default function ScholarshipsListUI({ filters, setFilters }: Scholarships
                     <p className="text-sm text-slate-500">
                         {loading ? m.loading : totalCount === 0 ? m.noneFound : m.showing(showingStart, showingEnd, formatNumber(locale, totalCount))}
                     </p>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                        {myLevel && (
+                            <ForMeButton
+                                active={forMeOn}
+                                levelLabel={m.studyLevels[myLevel] ?? myLevel}
+                                onToggle={() => update({ studyLevel: forMeOn ? initialFilters.studyLevel : myLevel })}
+                            />
+                        )}
                         <span className="text-sm text-slate-500">{m.sortBy}</span>
                         <div className="w-56">
                             <SelectField name="sortBy" value={sortBy} onChange={(e) => setSortBy(e.target.value)} ariaLabel={m.sortLabel}>
@@ -275,6 +293,7 @@ export default function ScholarshipsListUI({ filters, setFilters }: Scholarships
                             favorite={favorites.isFavorite(s._id)}
                             onToggleFavorite={() => favorites.toggle(s._id)}
                             favoritesReady={favorites.ready}
+                            profile={favorites.profile}
                         />
                     ))
                 )}
