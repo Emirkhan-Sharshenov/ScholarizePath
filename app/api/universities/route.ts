@@ -148,6 +148,11 @@ export async function GET(request: Request) {
                                 programs: 1,
                                 institutionType: 1,
                                 verification: 1,
+                                // For the "fits you" line on each card (see lib/eligibility).
+                                "admissionRequirements.gpa": 1,
+                                "admissionRequirements.ielts": 1,
+                                "admissionRequirements.toefl": 1,
+                                "admissionRequirements.sat": 1,
                             },
                         },
                     ],

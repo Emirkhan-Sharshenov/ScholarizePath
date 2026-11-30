@@ -10,11 +10,14 @@ import {
     CardSkeleton,
     EmptyState,
     FavoriteButton,
+    ForMeButton,
+    MatchBadge,
     Pagination,
     SelectField,
     useFavoriteIds,
     type ActiveFilter,
 } from '../common/listUi';
+import { checkUniversity, summarize, type EligibilityProfile, type UniversityRequirementsDoc } from '@/lib/eligibility';
 import { flagFor } from '../profile/countryList';
 import { monogram } from '../common/detailUi';
 import { formatCheckedAt, getVerification } from '@/lib/verification';
@@ -39,6 +42,7 @@ interface UniversityRow {
     programs?: string[];
     institutionType?: string;
     verification?: unknown;
+    admissionRequirements?: UniversityRequirementsDoc['admissionRequirements'];
 }
 
 const SORT_OPTIONS = ['Ranking: High to Low', 'Ranking: Low to High', 'Tuition: Low to High', 'Tuition: High to Low'] as const;
@@ -69,11 +73,12 @@ function getTuition(uni: UniversityRow, u: Messages['universities'], locale: Loc
     return val != null ? perYear(val) : null;
 }
 
-function UniversityCard({ uni, favorite, onToggleFavorite, favoritesReady }: {
+function UniversityCard({ uni, favorite, onToggleFavorite, favoritesReady, profile }: {
     uni: UniversityRow;
     favorite: boolean;
     onToggleFavorite: () => void;
     favoritesReady: boolean;
+    profile: EligibilityProfile | null;
 }) {
     const { t, locale } = useI18n();
     const u = t.universities;
@@ -82,6 +87,7 @@ function UniversityCard({ uni, favorite, onToggleFavorite, favoritesReady }: {
     const tuition = getTuition(uni, u, locale);
     const verification = getVerification(uni);
     const programs = (uni.programs ?? []).slice(0, 3);
+    const match = profile ? summarize(checkUniversity(uni, profile)) : null;
 
     return (
         <article className="group relative rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_4px_12px_rgba(10,26,63,0.04)] transition-all hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-[0_10px_24px_rgba(10,26,63,0.08)] sm:p-6">
@@ -107,6 +113,7 @@ function UniversityCard({ uni, favorite, onToggleFavorite, favoritesReady }: {
                                 {uni.institutionType && uni.institutionType !== 'University' && (
                                     <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">{u.institutionTypes[uni.institutionType] ?? uni.institutionType}</span>
                                 )}
+                                <MatchBadge summary={match} />
                             </div>
                         </div>
                         {/* Above the card-wide link so it stays clickable */}
@@ -236,6 +243,9 @@ export default function ListUniversities({ filters, setFilters }: UniversitiesLi
     }, [fetchUniversities]);
 
     const update = (patch: Partial<FilterState>) => setFilters((prev) => ({ ...prev, ...patch }));
+    // "For my level": the degree-level filter set from the profile (same values: Bachelor, Master, PhD).
+    const myLevel = favorites.profile?.programLevel || undefined;
+    const forMeOn = Boolean(myLevel) && filters.degreeLevel === myLevel;
 
     const active: ActiveFilter[] = [];
     if (filters.country !== initialFilters.country) active.push({ key: 'country', label: `${flagFor(filters.country)} ${localizeCountry(filters.country, locale)}`, onRemove: () => update({ country: initialFilters.country }) });
@@ -280,7 +290,14 @@ export default function ListUniversities({ filters, setFilters }: UniversitiesLi
                     <p className="text-sm text-slate-500">
                         {loading ? u.loading : totalCount === 0 ? u.noneFound : u.showing(showingStart, showingEnd, formatNumber(locale, totalCount))}
                     </p>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                        {myLevel && (
+                            <ForMeButton
+                                active={forMeOn}
+                                levelLabel={t.profile.programLevels[myLevel] ?? myLevel}
+                                onToggle={() => update({ degreeLevel: forMeOn ? initialFilters.degreeLevel : myLevel })}
+                            />
+                        )}
                         <span className="text-sm text-slate-500">{u.sortBy}</span>
                         <div className="w-56">
                             <SelectField name="sortBy" value={sortBy} onChange={(e) => setSortBy(e.target.value)} ariaLabel={u.sortLabel}>
@@ -324,6 +341,7 @@ export default function ListUniversities({ filters, setFilters }: UniversitiesLi
                             favorite={favorites.isFavorite(uni._id)}
                             onToggleFavorite={() => favorites.toggle(uni._id)}
                             favoritesReady={favorites.ready}
+                            profile={favorites.profile}
                         />
                     ))
                 )}

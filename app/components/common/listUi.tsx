@@ -3,9 +3,10 @@
 // Building blocks shared by the Universities and Scholarships catalogue pages.
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, ChevronDown, Heart, SearchX, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, Heart, SearchX, UserCheck, X } from 'lucide-react';
 import { useI18n } from '@/i18n/I18nProvider';
 import { useGoToLogin } from '@/lib/goToLogin';
+import type { EligibilityProfile, MatchSummary } from '@/lib/eligibility';
 
 export const inputClass =
     'h-11 w-full rounded-[10px] border border-slate-200 bg-white px-3.5 text-sm text-ink shadow-sm transition-colors placeholder:text-slate-400 hover:border-slate-300 focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/10';
@@ -191,9 +192,11 @@ export function CardSkeleton() {
 }
 
 // Favorites for a whole list: loaded once, toggled optimistically. (useFavorites
-// is per item and would fire one /api/auth/self request per card.)
+// is per item and would fire one /api/auth/self request per card.) The same
+// request also brings the student's profile, which the cards compare against.
 export function useFavoriteIds(type: 'university' | 'scholarship') {
     const [ids, setIds] = useState<{ universities: string[]; scholarships: string[] } | null>(null);
+    const [profile, setProfile] = useState<EligibilityProfile | null>(null);
     // No session: the lists are public, and the heart takes the visitor to sign in.
     const [guest, setGuest] = useState(false);
     const goToLogin = useGoToLogin();
@@ -208,6 +211,7 @@ export function useFavoriteIds(type: 'university' | 'scholarship') {
             .then((data) => {
                 if (cancelled || !data?.user) return;
                 setIds({ universities: data.user.favoriteUniversities ?? [], scholarships: data.user.favoriteScholarships ?? [] });
+                setProfile(data.user.profile ?? {});
             })
             .catch(() => {});
         return () => {
@@ -237,7 +241,53 @@ export function useFavoriteIds(type: 'university' | 'scholarship') {
         }
     }, [ids, type, guest, goToLogin]);
 
-    return { isFavorite: (id: string) => list.includes(id), toggle, ready: ids !== null || guest };
+    return { isFavorite: (id: string) => list.includes(id), toggle, ready: ids !== null || guest, profile };
+}
+
+/** One-tap filter by the study level in the student's profile. */
+export function ForMeButton({ active, levelLabel, onToggle }: { active: boolean; levelLabel: string; onToggle: () => void }) {
+    const { t } = useI18n();
+    return (
+        <button
+            type="button"
+            aria-pressed={active}
+            title={t.match.forMeTitle(levelLabel)}
+            onClick={onToggle}
+            className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition-colors ${active ? 'border-brand bg-brand text-white' : 'border-slate-200 bg-white text-ink hover:border-brand/40'}`}
+        >
+            <UserCheck aria-hidden="true" className="h-4 w-4" /> {t.match.forMe}
+        </button>
+    );
+}
+
+/**
+ * One line on a card: "Fits you · 3 of 3" or "Short on: GPA, language".
+ * Nothing for visitors, and nothing when no requirement could be compared.
+ */
+export function MatchBadge<K extends string>({ summary }: { summary: MatchSummary<K> | null }) {
+    const { t } = useI18n();
+    const m = t.match;
+    if (!summary) return null;
+    const name = (k: K) => (m.criteria as Record<string, string>)[k] ?? k;
+    if (summary.missing.length > 0) {
+        return (
+            <span title={m.shortTitle} className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
+                <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{m.short(summary.missing.map(name).join(', '))}</span>
+            </span>
+        );
+    }
+    if (summary.checked > 0) {
+        return (
+            <span title={m.fitsTitle} className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" /> {m.fits(summary.met, summary.checked)}
+            </span>
+        );
+    }
+    if (summary.needsProfile.length > 0) {
+        return <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500">{m.fillProfile}</span>;
+    }
+    return null;
 }
 
 export function FavoriteButton({ active, onClick, disabled }: { active: boolean; onClick: () => void; disabled?: boolean }) {

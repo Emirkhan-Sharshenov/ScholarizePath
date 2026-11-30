@@ -12,6 +12,7 @@ import { useFavorites } from '@/lib/useFavorites';
 import { useUniList } from '@/lib/useUniList';
 import { formatCheckedAt, getVerification, type KeyField } from '@/lib/verification';
 import { formatAmount } from '@/lib/scholarshipDisplay';
+import { checkUniversity, type Check as EligibilityCheck } from '@/lib/eligibility';
 import { flagFor } from '@/components/profile/countryList';
 import {
     buttonClass, Chip, DataSourcesCard, DeadlineTimeline, DetailCard, DetailTopBar, ExpandableText, FactTile,
@@ -46,61 +47,53 @@ function buildEligibility(uni: any, profile: StudentProfile | null, isUnverified
     const req = uni.admissionRequirements ?? {};
     const rows: EligibilityRow[] = [];
     const signedIn = profile !== null;
+    // Statuses come from the shared check (the list cards use it too); this only words them.
+    const checks = checkUniversity(uni, profile);
+    const satMax = num(req.sat?.max);
+    const said = (check: EligibilityCheck): string => {
+        switch (check.reason) {
+            case 'none': return '';
+            case 'addToProfile': return d.addToProfile;
+            case 'differentScale': return d.differentScale;
+            case 'noTestMinimum': return d.noTestMinimum(profile?.englishTest?.type ?? '');
+            case 'satAboveRange': return d.aboveRange;
+            case 'satInRange': return d.inRange;
+            case 'belowMinimum': return satMax !== null && check === checks.sat ? d.belowRange : d.belowMinimum;
+            default: return d.meetsMinimum;
+        }
+    };
 
-    // GPA — only comparable when the university uses the same 4.0 scale as the profile.
     const gpaMin = num(req.gpa?.min);
     const scale = num(req.gpa?.scale) ?? 4;
     const userGpa = num(profile?.gpa);
-    let gpa: [CheckStatus, string] = ['none', ''];
-    if (gpaMin !== null && signedIn) {
-        if (scale !== 4) gpa = ['check', d.differentScale];
-        else if (userGpa === null) gpa = ['unknown', d.addToProfile];
-        else gpa = userGpa >= gpaMin ? ['met', d.meetsMinimum] : ['below', d.belowMinimum];
-    }
     rows.push({
         key: 'gpa', label: d.gpa,
         required: gpaMin !== null ? `${gpaMin} / ${scale}` : <NoData />,
         yours: userGpa !== null ? `${userGpa} / 4.0` : '—',
-        status: gpa[0], statusLabel: gpa[1],
+        status: checks.gpa.status, statusLabel: said(checks.gpa),
         unverified: isUnverified('admissionRequirements.gpa.min'),
     });
 
-    // English — IELTS scores are compared with the IELTS minimum only, TOEFL with TOEFL.
     const ielts = num(req.ielts?.min);
     const toefl = num(req.toefl?.min);
     const test = profile?.englishTest?.type ?? null;
     const score = num(profile?.englishTest?.score);
-    let english: [CheckStatus, string] = ['none', ''];
-    if ((ielts !== null || toefl !== null) && signedIn) {
-        const needed = test === 'IELTS' ? ielts : test === 'TOEFL' ? toefl : null;
-        if (!test || score === null) english = ['unknown', d.addToProfile];
-        else if (needed === null) english = ['check', d.noTestMinimum(test)];
-        else english = score >= needed ? ['met', d.meetsMinimum] : ['below', d.belowMinimum];
-    }
     rows.push({
         key: 'english', label: d.english,
         required: [ielts !== null && `IELTS ${ielts}`, toefl !== null && `TOEFL ${toefl}`].filter(Boolean).join(' · ') || <NoData />,
         yours: test && score !== null ? `${test} ${score}` : '—',
-        status: english[0], statusLabel: english[1],
+        status: checks.english.status, statusLabel: said(checks.english),
         unverified: isUnverified('admissionRequirements.ielts.min') || isUnverified('admissionRequirements.toefl.min'),
     });
 
-    // SAT — usually published as the middle 50% of admitted students, not a hard minimum.
     const satMin = num(req.sat?.min);
-    const satMax = num(req.sat?.max);
     if (satMin !== null) {
         const userSat = num(profile?.sat);
-        let sat: [CheckStatus, string] = ['none', ''];
-        if (signedIn) {
-            if (userSat === null) sat = ['unknown', d.addToProfile];
-            else if (satMax !== null) sat = userSat >= satMax ? ['met', d.aboveRange] : userSat >= satMin ? ['met', d.inRange] : ['below', d.belowRange];
-            else sat = userSat >= satMin ? ['met', d.meetsMinimum] : ['below', d.belowMinimum];
-        }
         rows.push({
             key: 'sat', label: satMax !== null ? d.satMiddle : d.sat,
             required: satMax !== null ? `${satMin}–${satMax}` : `${satMin}+`,
             yours: userSat !== null ? String(userSat) : '—',
-            status: sat[0], statusLabel: sat[1],
+            status: checks.sat.status, statusLabel: said(checks.sat),
             unverified: isUnverified('admissionRequirements.sat.min'),
         });
     }
