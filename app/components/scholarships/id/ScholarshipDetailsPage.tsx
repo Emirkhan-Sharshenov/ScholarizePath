@@ -15,12 +15,12 @@ import { useFavorites } from "@/lib/useFavorites";
 import { formatAmount, getDeadlineInfo } from "@/lib/scholarshipDisplay";
 import { formatCheckedAt } from "@/lib/verification";
 import { flagFor } from "@/components/profile/countryList";
+import CountryGuideLink from "@/components/common/CountryGuideLink";
 import {
     buttonClass, Chip, DataSourcesCard, DeadlineTimeline, DetailCard, DetailTopBar, ExpandableText, MobileActionBar,
     monogram, NoData, StatusPill, TONES, useStudentProfile, VerifiedPill, type CheckStatus, type StudentProfile,
 } from "@/components/common/detailUi";
 import { AIEligibilityExplanation } from "./AIEligibilityExplanation";
-import CountryGuideLink from "@/components/common/CountryGuideLink";
 import { useI18n } from "@/i18n/I18nProvider";
 import { localizeCountry } from "@/i18n/countries";
 import { formatNumber, intlLocale } from "@/i18n/format";
