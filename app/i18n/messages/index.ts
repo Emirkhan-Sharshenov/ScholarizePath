@@ -8,6 +8,7 @@ import compare from './compare';
 import dashboard from './dashboard';
 import favourites from './favourites';
 import feedback from './feedback';
+import guides from './guides';
 import home from './home';
 import nav from './nav';
 import profile from './profile';
@@ -32,6 +33,7 @@ const namespaces = {
     dashboard,
     favourites,
     feedback,
+    guides,
     home,
     nav,
     profile,

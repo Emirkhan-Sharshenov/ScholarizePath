@@ -20,6 +20,7 @@ import {
     monogram, NoData, StatusPill, TONES, useStudentProfile, VerifiedPill, type CheckStatus, type StudentProfile,
 } from "@/components/common/detailUi";
 import { AIEligibilityExplanation } from "./AIEligibilityExplanation";
+import CountryGuideLink from "@/components/common/CountryGuideLink";
 import { useI18n } from "@/i18n/I18nProvider";
 import { localizeCountry } from "@/i18n/countries";
 import { formatNumber, intlLocale } from "@/i18n/format";
@@ -342,6 +343,7 @@ export default function ScholarshipDetailsPage({ scholarship: raw }: { scholarsh
                                         {[s?.provider?.name, s?.country && localizeCountry(s.country, locale)].filter(Boolean).join(" · ")} {flagFor(s?.country)}
                                     </p>
                                     <h1 className="mt-1 font-display text-2xl font-bold leading-tight text-ink sm:text-3xl">{name}</h1>
+                                    <CountryGuideLink country={s?.country} className="mt-1.5" />
                                 </div>
                             </div>
 

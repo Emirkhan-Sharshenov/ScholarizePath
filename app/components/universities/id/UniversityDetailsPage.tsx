@@ -19,6 +19,7 @@ import {
     type CheckStatus, type ProfileState, type StudentProfile,
 } from '@/components/common/detailUi';
 import UnverifiedTag from './UnverifiedTag';
+import CountryGuideLink from '@/components/common/CountryGuideLink';
 import { useI18n } from '@/i18n/I18nProvider';
 import { localizeCountry } from '@/i18n/countries';
 import { formatNumber, intlLocale } from '@/i18n/format';
@@ -376,6 +377,7 @@ export default function UniversityDetailsPage({ university }: { university: any 
                                         {' '}{flagFor(country)}
                                     </span>
                                 )}
+                                <CountryGuideLink country={country} />
                                 {worldRank !== null ? (
                                     <Chip className="bg-amber-50 text-amber-800">
                                         <Trophy aria-hidden="true" className="h-3.5 w-3.5" /> {d.worldRankChip(worldRank)}{rankYear && ` · QS ${rankYear}`}
