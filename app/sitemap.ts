@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { connectDB } from "@/lib/mongodb";
+import { COUNTRY_GUIDES } from "@/lib/countryGuides";
 import Scholarship from "@/models/Scholarship";
 import Universities from "@/models/Universities";
 
@@ -54,6 +55,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         { url: `${BASE}/scholarships`, changeFrequency: "daily", priority: 0.9 },
         { url: `${BASE}/universities`, changeFrequency: "weekly", priority: 0.9 },
         { url: `${BASE}/top`, lastModified: new Date(), changeFrequency: "hourly", priority: 0.8 },
+        { url: `${BASE}/countries`, changeFrequency: "monthly", priority: 0.8 },
+        ...COUNTRY_GUIDES.map((g) => ({
+            url: `${BASE}/countries/${g.slug}`,
+            lastModified: new Date(`${g.checked}-01T00:00:00Z`),
+            changeFrequency: "monthly" as const,
+            priority: 0.7,
+        })),
         { url: `${BASE}/support`, changeFrequency: "monthly", priority: 0.3 },
         { url: `${BASE}/privacy`, changeFrequency: "yearly", priority: 0.2 },
         ...(await catalogue()),

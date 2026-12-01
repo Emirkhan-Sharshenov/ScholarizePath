@@ -15,6 +15,7 @@ import { useFavorites } from "@/lib/useFavorites";
 import { formatAmount, getDeadlineInfo } from "@/lib/scholarshipDisplay";
 import { formatCheckedAt } from "@/lib/verification";
 import { flagFor } from "@/components/profile/countryList";
+import CountryGuideLink from "@/components/common/CountryGuideLink";
 import {
     buttonClass, Chip, DataSourcesCard, DeadlineTimeline, DetailCard, DetailTopBar, ExpandableText, MobileActionBar,
     monogram, NoData, StatusPill, TONES, useStudentProfile, VerifiedPill, type CheckStatus, type StudentProfile,
@@ -342,6 +343,7 @@ export default function ScholarshipDetailsPage({ scholarship: raw }: { scholarsh
                                         {[s?.provider?.name, s?.country && localizeCountry(s.country, locale)].filter(Boolean).join(" · ")} {flagFor(s?.country)}
                                     </p>
                                     <h1 className="mt-1 font-display text-2xl font-bold leading-tight text-ink sm:text-3xl">{name}</h1>
+                                    <CountryGuideLink country={s?.country} className="mt-1.5" />
                                 </div>
                             </div>
 

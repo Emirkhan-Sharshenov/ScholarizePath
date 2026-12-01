@@ -32,7 +32,7 @@ const PUBLIC_PATH_PREFIXES = [
 // Browsable without an account, so search engines can index every scholarship
 // and university (and visitors can look before signing up). Saving, the AI
 // tools and the tracker still need a session — those live under other paths.
-const GUEST_PAGE_PREFIXES = ["/scholarships", "/universities"];
+const GUEST_PAGE_PREFIXES = ["/scholarships", "/universities", "/countries"];
 // The read-only data those pages load. GET only: nothing here writes.
 const GUEST_API_PREFIXES = ["/api/scholarships", "/api/universities"];
 
