@@ -22,7 +22,7 @@ export default function PrivacyEn() {
         <PolicyFrame
             eyebrow="Legal"
             title="Privacy Policy"
-            updated="Last updated: October 3, 2026"
+            updated="Last updated: December 23, 2026"
             tocLabel="On this page"
             sections={SECTIONS}
             intro={
@@ -65,7 +65,9 @@ export default function PrivacyEn() {
                         Bug reports and suggestions you send us. They are stored without your name or email.
                     </Item>
                     <Item term="Technical data">
-                        Your IP address is used briefly to limit repeated sign-in, sign-up and verification attempts. Our
+                        Your IP address is used briefly to limit repeated sign-in, sign-up and verification attempts. If you
+                        use the AI tools without an account, we keep a scrambled code (a hash) made from your IP address and
+                        browser type for up to 60 days, only to count your free questions. Our
                         hosting provider also keeps standard server logs.
                     </Item>
                     <Item term="Usage analytics">

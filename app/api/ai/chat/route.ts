@@ -7,6 +7,7 @@ import { connectDB } from "@/lib/mongodb";
 import User from "@/models/Users";
 import { authMiddleware } from "@/middleware/auth.middleware";
 import { checkRateLimit } from "@/lib/simpleRateLimit";
+import { GUEST_CHAT_QUESTIONS, takeGuestAllowance } from "@/lib/guestLimit";
 import type { AuthRequest } from "@/types/auth";
 import type {
     StudentProfile,
@@ -190,16 +191,11 @@ async function withRetries<T>(fn: () => Promise<T>, retries = MAX_TRANSIENT_RETR
 export async function POST(req: NextRequest) {
     try {
         const auth = await authMiddleware(req as AuthRequest);
-        if (auth instanceof NextResponse) {
+        // No session is fine: guests get a few questions before they need an account.
+        if (auth instanceof NextResponse && auth.status !== 401) {
             return auth;
         }
-        if (!auth) {
-            return NextResponse.json(
-                { success: false, message: "Unauthorized" },
-                { status: 401 }
-            );
-        }
-        const userId = auth.userId;
+        const userId = auth instanceof NextResponse ? null : auth.userId;
 
         // Validate before touching the limits, so a malformed request doesn't use up a question.
         let body: { message?: string; history?: ChatMessage[] };
@@ -214,27 +210,44 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: "message is required" }, { status: 400 });
         }
 
-        const { allowed } = await checkRateLimit(`chat:minute:${userId}`, CHAT_RATE_LIMIT, CHAT_RATE_WINDOW_MS);
-        if (!allowed) {
-            return NextResponse.json(
-                { success: false, message: "Too many messages — please slow down and try again in a minute." },
-                { status: 429 }
-            );
-        }
+        let limitHeaders: Record<string, string>;
+        if (userId) {
+            const { allowed } = await checkRateLimit(`chat:minute:${userId}`, CHAT_RATE_LIMIT, CHAT_RATE_WINDOW_MS);
+            if (!allowed) {
+                return NextResponse.json(
+                    { success: false, message: "Too many messages — please slow down and try again in a minute." },
+                    { status: 429 }
+                );
+            }
 
-        const { allowed: dailyAllowed, remaining: dailyRemaining } = await checkRateLimit(
-            `chat:daily:${userId}`,
-            CHAT_DAILY_LIMIT,
-            CHAT_DAILY_WINDOW_MS
-        );
-        if (!dailyAllowed) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "You've reached your daily limit of AI messages. Please come back tomorrow.",
-                },
-                { status: 429, headers: { "X-RateLimit-Daily-Remaining": "0" } }
+            const { allowed: dailyAllowed, remaining: dailyRemaining } = await checkRateLimit(
+                `chat:daily:${userId}`,
+                CHAT_DAILY_LIMIT,
+                CHAT_DAILY_WINDOW_MS
             );
+            if (!dailyAllowed) {
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message: "You've reached your daily limit of AI messages. Please come back tomorrow.",
+                    },
+                    { status: 429, headers: { "X-RateLimit-Daily-Remaining": "0" } }
+                );
+            }
+            limitHeaders = {
+                "X-RateLimit-Daily-Limit": String(CHAT_DAILY_LIMIT),
+                "X-RateLimit-Daily-Remaining": String(dailyRemaining),
+            };
+        } else {
+            const { allowed, remaining } = await takeGuestAllowance(req, "chat", GUEST_CHAT_QUESTIONS);
+            if (!allowed) {
+                // 401, not 429: signing in is what lets them go on.
+                return NextResponse.json(
+                    { success: false, message: "You've used your free questions. Sign in to keep chatting." },
+                    { status: 401, headers: { "X-Guest-Remaining": "0" } }
+                );
+            }
+            limitHeaders = { "X-Guest-Remaining": String(remaining) };
         }
 
         const rawHistory = Array.isArray(body.history) ? body.history : [];
@@ -251,7 +264,7 @@ export async function POST(req: NextRequest) {
         }
 
         const locale = await getLocale();
-        const profile = await getStudentProfile(userId);
+        const profile = userId ? await getStudentProfile(userId) : null;
 
         const messages: any[] = [
             { role: "system", content: buildSystemPrompt(profile, locale) },
@@ -383,10 +396,7 @@ export async function POST(req: NextRequest) {
 
         const response: AIChatResponse = { reply, scholarships, universities };
         return NextResponse.json(response, {
-            headers: {
-                "X-RateLimit-Daily-Limit": String(CHAT_DAILY_LIMIT),
-                "X-RateLimit-Daily-Remaining": String(dailyRemaining),
-            },
+            headers: limitHeaders,
         });
     } catch (err: any) {
         console.error("[ai/chat] Unhandled error:", err?.message ?? err);

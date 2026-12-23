@@ -28,7 +28,7 @@ interface Message {
     time: string;
     /** Assistant notices that aren't part of the conversation sent back to the model. */
     notice?: 'limit' | 'error' | 'signin';
-    /** For an error notice: the question to resend. */
+    /** For an error or sign-in notice: the question to resend. */
     retry?: string;
     matches?: Matches;
 }
@@ -56,10 +56,16 @@ const toShown = (m: Matches): ShownItem[] => [
 
 const STORAGE_KEY = 'ai-advisor-chat';
 
+/** Questions left: today's for a student, before signing in for a guest. */
+interface Remaining {
+    count: number;
+    guest: boolean;
+}
+
 interface SavedChat {
     messages: Message[];
     matches: Matches;
-    remaining: number | null;
+    remaining: Remaining | null;
 }
 
 function loadChat(): SavedChat | null {
@@ -69,7 +75,7 @@ function loadChat(): SavedChat | null {
         return {
             messages: data.messages,
             matches: { universities: data.matches?.universities ?? [], scholarships: data.matches?.scholarships ?? [] },
-            remaining: typeof data.remaining === 'number' ? data.remaining : null,
+            remaining: typeof data.remaining?.count === 'number' ? { count: data.remaining.count, guest: Boolean(data.remaining.guest) } : null,
         };
     } catch {
         return null;
@@ -282,8 +288,10 @@ function MatchesPanel({ matches }: { matches: Matches }) {
 
 // ── Chat ────────────────────────────────────────────────────────────────────
 
-function Notice({ message, onRetry }: { message: Message; onRetry: (text: string) => void }) {
+function Notice({ message, signedIn, onRetry }: { message: Message; signedIn: boolean; onRetry: (text: string) => void }) {
     const { t } = useI18n();
+    // Back from signing in: the question that was held up can go through now.
+    const resume = message.notice === 'signin' && signedIn;
     const styles = {
         limit: { box: 'border-amber-200 bg-amber-50 text-amber-800', icon: Clock },
         error: { box: 'border-rose-200 bg-rose-50 text-rose-700', icon: AlertTriangle },
@@ -293,13 +301,18 @@ function Notice({ message, onRetry }: { message: Message; onRetry: (text: string
         <div className={`mx-auto flex max-w-lg items-start gap-3 rounded-2xl border px-4 py-3 text-sm ${styles.box}`}>
             <styles.icon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
             <div className="min-w-0">
-                <p>{message.content}</p>
-                {message.notice === 'error' && message.retry && (
+                <p>{resume ? t.aibot.signedInNotice : message.content}</p>
+                {(message.notice === 'error' || resume) && message.retry && (
                     <button type="button" onClick={() => onRetry(message.retry!)} className="mt-1 inline-flex items-center gap-1 font-semibold hover:underline">
-                        <RotateCw aria-hidden="true" className="h-3.5 w-3.5" /> {t.aibot.tryAgain}
+                        <RotateCw aria-hidden="true" className="h-3.5 w-3.5" /> {resume ? t.aibot.sendQuestion : t.aibot.tryAgain}
                     </button>
                 )}
-                {message.notice === 'signin' && <Link href="/login" className="mt-1 inline-block font-semibold hover:underline">{t.aibot.signIn}</Link>}
+                {message.notice === 'signin' && !signedIn && (
+                    <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                        <Link href="/login?mode=register&from=/aibot" className="font-semibold hover:underline">{t.aibot.createAccount}</Link>
+                        <Link href="/login?from=/aibot" className="font-semibold hover:underline">{t.aibot.signIn}</Link>
+                    </div>
+                )}
             </div>
         </div>
     );
@@ -350,13 +363,17 @@ function Chat({ restore }: { restore: boolean }) {
     const [input, setInput] = useState('');
     const [loading, setLoading] = useState(false);
     const [matches, setMatches] = useState<Matches>(saved?.matches ?? EMPTY);
-    const [remaining, setRemaining] = useState<number | null>(saved?.remaining ?? null);
+    const [remaining, setRemaining] = useState<Remaining | null>(saved?.remaining ?? null);
     const [sheetOpen, setSheetOpen] = useState(false);
     const profile = useStudentProfile();
     const isClient = useIsClient();
     const listRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLTextAreaElement>(null);
     const nextId = useRef(messages.reduce((max, m) => Math.max(max, m.id), 0) + 1);
+
+    const signedIn = profile.status === 'ready';
+    // A guest's count means nothing once they've signed in: the daily limit applies then.
+    const left = remaining && !(remaining.guest && signedIn) ? remaining : null;
 
     const matchCount = matches.universities.length + matches.scholarships.length;
 
@@ -385,11 +402,12 @@ function Chat({ restore }: { restore: boolean }) {
                         .map(({ role, content, matches: shown }) => ({ role, content, ...(shown && { shown: toShown(shown) }) })),
                 }),
             });
-            const left = res.headers.get('X-RateLimit-Daily-Remaining');
-            if (left !== null && Number.isFinite(Number(left))) setRemaining(Number(left));
+            const guestLeft = res.headers.get('X-Guest-Remaining');
+            const count = guestLeft ?? res.headers.get('X-RateLimit-Daily-Remaining');
+            if (count !== null && Number.isFinite(Number(count))) setRemaining({ count: Number(count), guest: guestLeft !== null });
             const data = await res.json().catch(() => ({}));
             if (res.status === 401) {
-                push({ role: 'assistant', notice: 'signin', content: a.signInNotice });
+                push({ role: 'assistant', notice: 'signin', content: a.signInNotice, retry: text });
                 return;
             }
             if (res.status === 429) {
@@ -420,7 +438,7 @@ function Chat({ restore }: { restore: boolean }) {
     const retry = (text: string) => {
         if (loading) return;
         // Drop the failed notice; the question itself is already in the conversation.
-        const withoutNotice = messages.filter((m) => !(m.notice === 'error' && m.retry === text));
+        const withoutNotice = messages.filter((m) => !(m.notice && m.retry === text));
         setMessages(withoutNotice);
         const lastUser = withoutNotice.map((m) => m.role === 'user' && m.content === text).lastIndexOf(true);
         ask(text, withoutNotice.slice(0, lastUser));
@@ -483,7 +501,7 @@ function Chat({ restore }: { restore: boolean }) {
                         )}
 
                         {messages.map((m) => (m.notice ? (
-                            <Notice key={m.id} message={m} onRetry={retry} />
+                            <Notice key={m.id} message={m} signedIn={signedIn} onRetry={retry} />
                         ) : m.role === 'user' ? (
                             <div key={m.id} className="flex flex-col items-end">
                                 <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-tr-md bg-brand px-4 py-3 text-sm leading-relaxed text-white sm:max-w-[70%]">{m.content}</div>
@@ -519,7 +537,7 @@ function Chat({ restore }: { restore: boolean }) {
 
                     {/* Composer */}
                     <div className="border-t border-slate-100 px-4 pb-3 pt-3 sm:px-6 sm:pb-4">
-                        {profile.status === 'ready' && (
+                        {signedIn && (
                             <p className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-brand">
                                 <UserRound aria-hidden="true" className="h-3.5 w-3.5" /> {a.usesProfile}{' '}
                                 <Link href="/student" className="font-semibold hover:underline">{a.edit}</Link>
@@ -561,9 +579,11 @@ function Chat({ restore }: { restore: boolean }) {
                         </form>
                         <div className="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-[11px] text-slate-400">
                             <span className="inline-flex items-center gap-1"><Info aria-hidden="true" className="h-3 w-3" /> {a.disclaimer}</span>
-                            {remaining !== null
-                                ? <span className={remaining === 0 ? 'font-medium text-amber-700' : ''}>{a.remaining(remaining)}</span>
-                                : <span className="hidden sm:inline">{a.newLine}</span>}
+                            {left
+                                ? <span className={left.count === 0 ? 'font-medium text-amber-700' : ''}>{left.guest ? a.guestRemaining(left.count) : a.remaining(left.count)}</span>
+                                : profile.status === 'guest'
+                                    ? <span>{a.guestHint}</span>
+                                    : <span className="hidden sm:inline">{a.newLine}</span>}
                         </div>
                     </div>
                 </section>
