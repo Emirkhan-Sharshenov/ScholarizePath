@@ -8,6 +8,7 @@ const PUBLIC_PATHS = new Set<string>([
     "/",
     "/login",
     "/top",
+    "/quiz",
     "/support",
     "/privacy",
     // Google Search Console ownership check (public/googlee6eb2f6aeb44a0dc.html) — keep it

@@ -175,6 +175,10 @@ export default async function Home() {
                   {t.home.hero.exploreFeatures}
                 </Link>
               </div>
+              <Link href="/quiz" className="group mt-5 inline-flex items-center gap-1.5 text-[15px] font-semibold text-brand hover:underline">
+                {t.home.hero.quizLink}
+                <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
+              </Link>
             </div>
 
             {(featuredUniversity || featuredScholarship) && (

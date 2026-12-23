@@ -11,6 +11,7 @@ import feedback from './feedback';
 import home from './home';
 import nav from './nav';
 import profile from './profile';
+import quiz from './quiz';
 import scholarships from './scholarships';
 import seo from './seo';
 import site from './site';
@@ -35,6 +36,7 @@ const namespaces = {
     home,
     nav,
     profile,
+    quiz,
     scholarships,
     seo,
     site,
