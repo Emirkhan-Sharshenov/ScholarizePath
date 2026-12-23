@@ -14,6 +14,7 @@ import {
   LayoutDashboard,
   Scale,
   SquareText,
+  Target,
   University,
   type LucideIcon,
 } from "lucide-react";
@@ -43,6 +44,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/tracker", key: "tracker", icon: ClipboardList },
   { href: "/calculator", key: "calculator", icon: Calculator },
   { href: "/student", key: "student", icon: BookOpen },
+  { href: "/quiz", key: "quiz", icon: Target },
   { href: "/favourites", key: "favourites", icon: Heart },
   { href: "/unilist", key: "unilist", icon: SquareText },
   { href: "/suggestions", key: "suggestions", icon: Flag, secondary: true },

@@ -17,6 +17,7 @@ countries.registerLocale(ruLocale);
 const ALIASES: Record<string, string> = {
     Brunei: 'BN',
     Moldova: 'MD',
+    Micronesia: 'FM',
     Syria: 'SY',
     USA: 'US',
     UK: 'GB',
@@ -45,6 +46,7 @@ const RU_OVERRIDES: Record<string, string> = {
     PS: 'Палестина',
     CD: 'ДР Конго',
     MD: 'Молдова',
+    CN: 'Китай',
 };
 
 const RU_WORDS: Record<string, string> = {
