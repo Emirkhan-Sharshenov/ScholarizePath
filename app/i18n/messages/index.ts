@@ -20,6 +20,7 @@ import tracker from './tracker';
 import ui from './ui';
 import unilist from './unilist';
 import universities from './universities';
+import writing from './writing';
 
 // Every namespace, in both languages. Add new namespaces here.
 const namespaces = {
@@ -44,6 +45,7 @@ const namespaces = {
     ui,
     unilist,
     universities,
+    writing,
 };
 
 type Namespaces = typeof namespaces;

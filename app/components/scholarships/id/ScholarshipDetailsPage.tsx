@@ -492,6 +492,11 @@ export default function ScholarshipDetailsPage({ scholarship: raw }: { scholarsh
                             ) : (
                                 <NoData>{d.noDocuments}</NoData>
                             )}
+                            {documents.some((doc) => /motivation|personal statement|statement of purpose|cover letter|essay/i.test(doc)) && (
+                                <Link href={`/letter?scholarship=${encodeURIComponent(id)}`} className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:underline">
+                                    {t.writing.checkFor} <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
+                                </Link>
+                            )}
                         </DetailCard>
                     </div>
 

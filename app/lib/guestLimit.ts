@@ -9,6 +9,8 @@ import { checkRateLimit } from "@/lib/simpleRateLimit";
 
 /** Questions a guest can ask the AI advisor before signing in. */
 export const GUEST_CHAT_QUESTIONS = 3;
+/** Motivation letters a guest can have checked: one, and one more after fixing it. */
+export const GUEST_LETTER_CHECKS = 2;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const VISITOR_WINDOW_MS = 30 * DAY_MS;

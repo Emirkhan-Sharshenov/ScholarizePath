@@ -38,9 +38,9 @@ const GUEST_API_PREFIXES = ["/api/scholarships", "/api/universities"];
 
 const matchesPrefix = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
 
-// Also open to guests, by any method: the AI advisor. The route itself limits
-// how much a visitor without an account can ask.
-const GUEST_TOOL_PREFIXES = ["/aibot", "/api/ai/chat"];
+// Also open to guests, by any method: the AI advisor and the letter check. The
+// routes themselves limit how much a visitor without an account can use.
+const GUEST_TOOL_PREFIXES = ["/aibot", "/api/ai/chat", "/letter", "/api/ai/letter"];
 
 const PROFILE_SETUP_PATH = "/profile/setup";
 
