@@ -38,6 +38,10 @@ const GUEST_API_PREFIXES = ["/api/scholarships", "/api/universities"];
 
 const matchesPrefix = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
 
+// Also open to guests, by any method: the AI advisor and the letter check. The
+// routes themselves limit how much a visitor without an account can use.
+const GUEST_TOOL_PREFIXES = ["/aibot", "/api/ai/chat", "/letter", "/api/ai/letter"];
+
 const PROFILE_SETUP_PATH = "/profile/setup";
 
 // Paths that get rate-limited, and their own limit/window.
@@ -127,10 +131,11 @@ export async function proxy(request: NextRequest) {
         return NextResponse.next();
     }
 
-    // 2b. Scholarship and university pages are open to guests. Signed-in users
+    // 2b. The catalogue and the guest tools are open to guests. Signed-in users
     //     fall through so the profile-setup gate below still applies to them.
     const isGuestRoute =
         GUEST_PAGE_PREFIXES.some((prefix) => matchesPrefix(pathname, prefix)) ||
+        GUEST_TOOL_PREFIXES.some((prefix) => matchesPrefix(pathname, prefix)) ||
         (request.method === "GET" && GUEST_API_PREFIXES.some((prefix) => matchesPrefix(pathname, prefix)));
     if (isGuestRoute && !isAuthenticated) {
         return NextResponse.next();

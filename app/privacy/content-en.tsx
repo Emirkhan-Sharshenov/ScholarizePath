@@ -22,7 +22,7 @@ export default function PrivacyEn() {
         <PolicyFrame
             eyebrow="Legal"
             title="Privacy Policy"
-            updated="Last updated: October 3, 2026"
+            updated="Last updated: December 23, 2026"
             tocLabel="On this page"
             sections={SECTIONS}
             intro={
@@ -58,14 +58,17 @@ export default function PrivacyEn() {
                     </Item>
                     <Item term="AI advisor messages">
                         The questions you ask the AI advisor and eligibility checker, together with the relevant parts of
-                        your profile, are sent to our AI provider to generate an answer. We don&rsquo;t save the
-                        conversation in our database.
+                        your profile, are sent to our AI provider to generate an answer. So is a motivation letter you
+                        ask us to check, without your profile. We don&rsquo;t save the
+                        conversation or the letter in our database.
                     </Item>
                     <Item term="Feedback">
                         Bug reports and suggestions you send us. They are stored without your name or email.
                     </Item>
                     <Item term="Technical data">
-                        Your IP address is used briefly to limit repeated sign-in, sign-up and verification attempts. Our
+                        Your IP address is used briefly to limit repeated sign-in, sign-up and verification attempts. If you
+                        use the AI tools without an account, we keep a scrambled code (a hash) made from your IP address and
+                        browser type for up to 60 days, only to count your free questions. Our
                         hosting provider also keeps standard server logs.
                     </Item>
                     <Item term="Usage analytics">
@@ -131,7 +134,7 @@ export default function PrivacyEn() {
                     <Item term="Vercel">Hosting and server logs</Item>
                     <Item term="MongoDB">Database hosting for accounts, profiles and the tracker</Item>
                     <Item term="Upstash">Short-lived counters for rate limiting</Item>
-                    <Item term="Groq">Runs the AI model behind the advisor and eligibility checker</Item>
+                    <Item term="Groq">Runs the AI model behind the advisor, eligibility checker and letter check</Item>
                     <Item term="Resend">Sends verification and reminder emails</Item>
                     <Item term="Telegram">Delivers reminders to students who connect the bot</Item>
                     <Item term="Google">Google sign-in and Google Analytics</Item>
